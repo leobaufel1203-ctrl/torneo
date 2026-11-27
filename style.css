@@ -1,0 +1,397 @@
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    height: 100%;
+    font-family: Arial, sans-serif;
+    background: #101714;
+    color: #f1f5f2;
+    overflow: hidden;
+}
+
+/* ENCABEZADO FIJO */
+
+.encabezado {
+    height: 100px;
+    padding: 18px 20px;
+    text-align: center;
+    background: #183c2b;
+    border-bottom: 3px solid #4caf70;
+}
+
+.encabezado h1 {
+    margin: 0 0 8px;
+    font-size: 27px;
+}
+
+.encabezado p {
+    margin: 0;
+    color: #d0e3d6;
+    font-size: 14px;
+}
+
+/* DISTRIBUCIÓN DE LAS TRES COLUMNAS */
+
+.contenedor-principal {
+    display: grid;
+    grid-template-columns:
+        minmax(250px, 0.85fr)
+        minmax(400px, 1.3fr)
+        minmax(340px, 1.1fr);
+
+    gap: 18px;
+    height: calc(100vh - 100px);
+    padding: 18px;
+    align-items: stretch;
+}
+
+.columna {
+    min-width: 0;
+    min-height: 0;
+}
+
+/* IZQUIERDA Y CENTRO FIJOS */
+
+.configuracion,
+.posiciones {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #41664d #17221b;
+}
+
+/* DERECHA CON DESPLAZAMIENTO INDEPENDIENTE */
+
+.resultados {
+    height: 100%;
+    overflow: hidden;
+}
+
+.panel-partidos {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #4caf70 #17221b;
+    overscroll-behavior: contain;
+    padding-right: 14px;
+}
+
+/* PANELES */
+
+.panel {
+    background: #1a2420;
+    border: 1px solid #34483d;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+    min-width: 0;
+}
+
+h2 {
+    margin: 0 0 18px;
+    color: #85e0a4;
+    font-size: 19px;
+}
+
+/* FORMULARIO */
+
+label {
+    display: block;
+    margin: 15px 0 7px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+textarea,
+input {
+    width: 100%;
+    padding: 11px;
+    background: #0e1511;
+    color: white;
+    border: 1px solid #52695a;
+    border-radius: 7px;
+    font: inherit;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 85px;
+}
+
+input[type="number"] {
+    min-width: 0;
+}
+
+button {
+    width: 100%;
+    padding: 11px 10px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 7px;
+    background: #36a563;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+button:hover {
+    background: #27864e;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+button.secundario {
+    background: #41564a;
+}
+
+button.secundario:hover {
+    background: #526b5a;
+}
+
+#mensaje {
+    color: #a8e7bb;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* TABLA DE POSICIONES */
+
+.tabla-contenedor {
+    width: 100%;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th,
+td {
+    padding: 12px 7px;
+    text-align: center;
+    border-bottom: 1px solid #35473c;
+    white-space: nowrap;
+}
+
+th {
+    background: #254b35;
+    color: #d9ffe4;
+    position: sticky;
+    top: 0;
+}
+
+tbody tr:nth-child(even) {
+    background: #202d25;
+}
+
+tbody tr:hover {
+    background: #2a3d30;
+}
+
+tbody tr:first-child td {
+    font-weight: bold;
+    color: #a8e7bb;
+}
+
+/* PARTIDOS */
+
+.jornada-titulo {
+    color: #85e0a4;
+    margin-top: 24px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #405c49;
+    font-size: 16px;
+}
+
+.partido {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr)
+        48px
+        12px
+        48px
+        minmax(0, 1fr);
+
+    align-items: center;
+    gap: 5px;
+    padding: 12px 8px;
+    margin: 10px 0;
+    background: #111a15;
+    border: 1px solid #34483d;
+    border-radius: 9px;
+}
+
+.partido .equipo {
+    font-weight: bold;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.partido .local {
+    text-align: right;
+}
+
+.partido .visita {
+    text-align: left;
+}
+
+.partido input {
+    text-align: center;
+    padding: 9px 3px;
+    font-size: 14px;
+}
+
+.partido button {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+}
+
+.partido > span:not(.equipo) {
+    text-align: center;
+    font-size: 12px;
+}
+
+/* CAMPEONATO */
+
+.campeonato {
+    border-color: #a68b39;
+}
+
+.campeonato h2 {
+    color: #f0cf69;
+}
+
+#estadoCampeonato {
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* PIE DE PÁGINA */
+
+footer {
+    display: none;
+}
+
+/* PANTALLAS MEDIANAS */
+
+@media (max-width: 1100px) {
+    body {
+        height: auto;
+        min-height: 100%;
+        overflow: auto;
+    }
+
+    .contenedor-principal {
+        grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+        height: auto;
+    }
+
+    .configuracion {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .posiciones {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .resultados {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        height: 650px;
+    }
+
+    .panel-partidos {
+        height: 100%;
+    }
+
+    footer {
+        display: block;
+        text-align: center;
+        padding: 12px;
+        color: #aebdb3;
+    }
+}
+
+/* CELULARES */
+
+@media (max-width: 650px) {
+    .encabezado {
+        height: auto;
+        padding: 20px 12px;
+    }
+
+    .encabezado h1 {
+        font-size: 23px;
+    }
+
+    .contenedor-principal {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        padding: 12px;
+        gap: 0;
+    }
+
+    .configuracion,
+    .posiciones {
+        overflow: visible;
+    }
+
+    .configuracion,
+    .posiciones,
+    .resultados {
+        width: 100%;
+    }
+
+    .resultados {
+        height: 600px;
+    }
+
+    .panel {
+        padding: 14px;
+    }
+
+    .partido {
+        grid-template-columns:
+            minmax(0, 1fr)
+            42px
+            12px
+            42px
+            minmax(0, 1fr);
+
+        gap: 4px;
+        padding: 10px 5px;
+    }
+
+    .partido .equipo {
+        font-size: 11px;
+    }
+
+    th,
+    td {
+        padding: 10px 6px;
+    }
+}
