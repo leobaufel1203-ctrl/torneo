@@ -1,0 +1,721 @@
+* {
+    box-sizing: border-box;
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    height: 100%;
+    font-family: Arial, sans-serif;
+    background: #101714;
+    color: #f1f5f2;
+    overflow: hidden;
+}
+
+/* ENCABEZADO */
+
+.encabezado {
+    height: 100px;
+    padding: 18px 20px;
+    text-align: center;
+    background: #183c2b;
+    border-bottom: 3px solid #4caf70;
+}
+
+.encabezado h1 {
+    margin: 0 0 8px;
+    font-size: 27px;
+}
+
+.encabezado p {
+    margin: 0;
+    color: #d0e3d6;
+    font-size: 14px;
+}
+
+/* DISTRIBUCIÓN EN TRES COLUMNAS */
+
+.contenedor-principal {
+    display: grid;
+    grid-template-columns:
+        minmax(250px, 0.85fr)
+        minmax(400px, 1.3fr)
+        minmax(340px, 1.1fr);
+    gap: 18px;
+    height: calc(100vh - 100px);
+    padding: 18px;
+    align-items: stretch;
+}
+
+.columna {
+    min-width: 0;
+    min-height: 0;
+}
+
+.configuracion,
+.posiciones {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #41664d #17221b;
+}
+
+.resultados {
+    height: 100%;
+    overflow: hidden;
+}
+
+/* PANEL DE PARTIDOS: cabecera fija y lista con scroll propio */
+
+.panel-partidos {
+    height: 100%;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.panel-partidos h2 {
+    margin-bottom: 12px;
+}
+
+#partidos {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: #4caf70 #17221b;
+    overscroll-behavior: contain;
+}
+
+/* PANELES */
+
+.panel {
+    background: #1a2420;
+    border: 1px solid #34483d;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+    min-width: 0;
+}
+
+h2 {
+    margin: 0 0 18px;
+    color: #85e0a4;
+    font-size: 19px;
+}
+
+/* FORMULARIO */
+
+label {
+    display: block;
+    margin: 15px 0 7px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+textarea,
+input,
+select {
+    width: 100%;
+    padding: 11px;
+    background: #0e1511;
+    color: white;
+    border: 1px solid #52695a;
+    border-radius: 7px;
+    font: inherit;
+}
+
+select {
+    cursor: pointer;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 85px;
+}
+
+input[type="number"] {
+    min-width: 0;
+}
+
+.ayuda {
+    display: block;
+    margin: 6px 0 0;
+    color: #9db7a6;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+button {
+    width: 100%;
+    padding: 11px 10px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 7px;
+    background: #36a563;
+    color: white;
+    font-weight: bold;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+button:hover {
+    background: #27864e;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+button.secundario {
+    background: #41564a;
+}
+
+button.secundario:hover {
+    background: #526b5a;
+}
+
+button.peligro {
+    background: #7a2f2f;
+}
+
+button.peligro:hover {
+    background: #9a3b3b;
+}
+
+button.whatsapp {
+    background: #1f8f4e;
+}
+
+button.whatsapp:hover {
+    background: #187a41;
+}
+
+button.mini {
+    width: auto;
+    margin-top: 0;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+:focus-visible {
+    outline: 2px solid #85e0a4;
+    outline-offset: 2px;
+}
+
+#mensaje {
+    color: #a8e7bb;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* TABLA DE POSICIONES */
+
+.tabla-contenedor {
+    width: 100%;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th,
+td {
+    padding: 12px 7px;
+    text-align: center;
+    border-bottom: 1px solid #35473c;
+    white-space: nowrap;
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+    text-align: left;
+}
+
+th {
+    background: #254b35;
+    color: #d9ffe4;
+    position: sticky;
+    top: 0;
+}
+
+tbody tr:nth-child(even) {
+    background: #202d25;
+}
+
+tbody tr:hover {
+    background: #2a3d30;
+}
+
+tbody tr:first-child td {
+    font-weight: bold;
+    color: #a8e7bb;
+}
+
+.acciones-tabla {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* ESTADÍSTICAS */
+
+.estadisticas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.estadistica {
+    background: #111a15;
+    border: 1px solid #34483d;
+    border-radius: 10px;
+    padding: 12px 10px;
+    text-align: center;
+    min-width: 0;
+}
+
+.estadistica .icono {
+    font-size: 24px;
+}
+
+.estadistica small {
+    display: block;
+    margin: 6px 0 4px;
+    color: #9db7a6;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.estadistica strong {
+    display: block;
+    color: #a8e7bb;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.estadistica em {
+    display: block;
+    margin-top: 4px;
+    color: #d0e3d6;
+    font-size: 12px;
+    font-style: normal;
+    overflow-wrap: anywhere;
+}
+
+/* FILTROS DE PARTIDOS */
+
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.filtros select {
+    flex: 1 1 140px;
+    width: auto;
+    padding: 9px;
+}
+
+.segmentado {
+    display: flex;
+    flex: 1 1 220px;
+    border: 1px solid #52695a;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.segmentado button {
+    flex: 1;
+    width: auto;
+    margin: 0;
+    padding: 9px 6px;
+    border-radius: 0;
+    background: #0e1511;
+    color: #cfe3d6;
+    font-size: 12px;
+}
+
+.segmentado button:hover {
+    background: #223329;
+}
+
+.segmentado button.activo {
+    background: #36a563;
+    color: #fff;
+}
+
+.vacio {
+    color: #9db7a6;
+    font-size: 14px;
+}
+
+/* PARTIDOS */
+
+.jornada-titulo {
+    color: #85e0a4;
+    margin-top: 20px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #405c49;
+    font-size: 16px;
+}
+
+.jornada-titulo:first-child {
+    margin-top: 6px;
+}
+
+.partido {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr)
+        48px
+        12px
+        48px
+        minmax(0, 1fr);
+    align-items: center;
+    gap: 5px;
+    padding: 12px 8px;
+    margin: 10px 0;
+    background: #111a15;
+    border: 1px solid #34483d;
+    border-radius: 9px;
+}
+
+.partido.editando {
+    border-color: #f0cf69;
+    box-shadow: 0 0 0 1px rgba(240, 207, 105, 0.35);
+}
+
+.partido .equipo {
+    font-weight: bold;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.partido .local {
+    text-align: right;
+}
+
+.partido .visita {
+    text-align: left;
+}
+
+.partido input {
+    text-align: center;
+    padding: 9px 3px;
+    font-size: 14px;
+}
+
+.partido input:disabled {
+    opacity: 0.85;
+    color: #a8e7bb;
+}
+
+.partido .sep {
+    text-align: center;
+    font-size: 12px;
+}
+
+.partido .acciones {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.partido .acciones > button:not(.mini) {
+    margin-top: 0;
+    flex: 1;
+}
+
+.registrado {
+    color: #85e0a4;
+    font-size: 12px;
+}
+
+/* CAMPEONATO */
+
+.campeonato {
+    border-color: #a68b39;
+}
+
+.campeonato h2 {
+    color: #f0cf69;
+}
+
+#estadoCampeonato {
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+#estadoCampeonato p {
+    margin: 0 0 8px;
+}
+
+.gol-oro {
+    display: grid;
+    gap: 8px;
+}
+
+.gol-oro button {
+    margin-top: 0;
+}
+
+/* AVISO FLOTANTE */
+
+#toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    z-index: 9999;
+    max-width: calc(100% - 32px);
+    padding: 12px 18px;
+    background: #254b35;
+    color: #e8fff0;
+    border: 1px solid #4caf70;
+    border-radius: 10px;
+    font-size: 14px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    transform: translate(-50%, 30px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+}
+
+#toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* ANIMACIÓN DE CAMPEÓN */
+
+#animacionCampeon {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(5, 12, 8, 0.94);
+    overflow: hidden;
+    animation: aparecerCampeon 0.5s ease;
+}
+
+.campeon-contenido {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 500px);
+    padding: 30px 22px;
+    text-align: center;
+    background: #1a2420;
+    border: 2px solid #f0cf69;
+    border-radius: 20px;
+    box-shadow: 0 0 45px rgba(240, 207, 105, 0.3);
+}
+
+.campeon-trofeo {
+    font-size: 85px;
+    animation: trofeoCampeon 1.5s ease-in-out infinite alternate;
+}
+
+.campeon-contenido h1 {
+    color: #f0cf69;
+    font-size: clamp(22px, 5vw, 34px);
+}
+
+.campeon-contenido h2 {
+    margin: 18px 0;
+    color: #85e0a4;
+    font-size: clamp(28px, 7vw, 45px);
+    overflow-wrap: anywhere;
+}
+
+.campeon-contenido p {
+    color: #f1f5f2;
+}
+
+.campeon-confeti {
+    position: absolute;
+    inset: -50%;
+    pointer-events: none;
+    opacity: 0.85;
+    background-image:
+        radial-gradient(circle, #f0cf69 2px, transparent 3px),
+        radial-gradient(circle, #36a563 3px, transparent 4px),
+        radial-gradient(circle, #fff 2px, transparent 3px),
+        radial-gradient(circle, #e45b5b 3px, transparent 4px),
+        radial-gradient(circle, #69baff 2px, transparent 3px);
+    background-size: 67px 83px, 91px 107px, 73px 97px, 113px 89px, 97px 71px;
+    animation: lluviaConfeti 7s linear infinite;
+}
+
+@keyframes aparecerCampeon {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes trofeoCampeon {
+    from { transform: translateY(0) rotate(-5deg); }
+    to { transform: translateY(-12px) rotate(5deg); }
+}
+
+@keyframes lluviaConfeti {
+    from { transform: rotate(0deg) translateY(-5%); }
+    to { transform: rotate(360deg) translateY(5%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #animacionCampeon,
+    .campeon-trofeo,
+    .campeon-confeti,
+    #toast {
+        animation: none;
+        transition: none;
+    }
+}
+
+/* PIE DE PÁGINA */
+
+footer {
+    display: none;
+}
+
+/* PANTALLAS MEDIANAS */
+
+@media (max-width: 1100px) {
+    body {
+        height: auto;
+        min-height: 100%;
+        overflow: auto;
+    }
+
+    .contenedor-principal {
+        grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+        height: auto;
+    }
+
+    .configuracion {
+        grid-column: 1;
+        grid-row: 1;
+        overflow: visible;
+    }
+
+    .posiciones {
+        grid-column: 2;
+        grid-row: 1;
+        overflow: visible;
+    }
+
+    .resultados {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        height: 650px;
+    }
+
+    .estadisticas {
+        grid-template-columns: 1fr;
+    }
+
+    footer {
+        display: block;
+        text-align: center;
+        padding: 12px;
+        color: #aebdb3;
+    }
+}
+
+/* CELULARES */
+
+@media (max-width: 650px) {
+    .encabezado {
+        height: auto;
+        padding: 20px 12px;
+    }
+
+    .encabezado h1 {
+        font-size: 23px;
+    }
+
+    .contenedor-principal {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        padding: 12px;
+        gap: 0;
+    }
+
+    .configuracion,
+    .posiciones {
+        overflow: visible;
+    }
+
+    .configuracion,
+    .posiciones,
+    .resultados {
+        width: 100%;
+    }
+
+    .resultados {
+        height: 80vh;
+        min-height: 480px;
+    }
+
+    .panel {
+        padding: 14px;
+    }
+
+    .acciones-tabla {
+        grid-template-columns: 1fr;
+    }
+
+    .estadisticas {
+        grid-template-columns: 1fr;
+    }
+
+    .partido {
+        grid-template-columns:
+            minmax(0, 1fr)
+            42px
+            12px
+            42px
+            minmax(0, 1fr);
+        gap: 4px;
+        padding: 10px 5px;
+    }
+
+    .partido .equipo {
+        font-size: 11px;
+    }
+
+    th,
+    td {
+        padding: 10px 6px;
+    }
+
+    #toast {
+        bottom: 14px;
+    }
+}
