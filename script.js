@@ -2,23 +2,55 @@
 
 const $ = (id) => document.getElementById(id);
 
-let EQUIPOS = ["YAYO", "LEO", "SEBAS"];
+// ==============================
+// CONSTANTES Y ESTADO
+// ==============================
+
+const CLAVE_STORAGE = "torneoEquipos.v2";
+const MIN_EQUIPOS = 2;
+const MAX_EQUIPOS = 8;
+const MAX_NOMBRE = 20;
+const EQUIPOS_INICIALES = ["YAYO", "LEO", "SEBAS"];
+const JORNADAS_INICIALES = 3;
+const MSG_INICIAL = "Genera el torneo para comenzar.";
+
+let EQUIPOS = [...EQUIPOS_INICIALES];
 let partidos = [];
 let siguienteId = 1;
 let torneoGenerado = false;
-let cantidadNormales = 3;
-let jornadaExtraCreada = false;
-let finalCreada = false;
+let cantidadNormales = JORNADAS_INICIALES;
+
 let campeon = null;
 let golDeOroPendiente = false;
-let mensajeCampeonato = "Genera el torneo para comenzar.";
+let golDeOroEquipos = [];
+let golOroGanador = null;
+let mensajeCampeonato = MSG_INICIAL;
+let fasesEliminadas = 0;
+
+// Estado solo de interfaz
+let filtroEquipo = "todos";
+let filtroEstado = "todos";
+let editandoId = null;
+const borradores = {};
+let temporizadorToast = null;
 
 // ==============================
-// MENSAJES
+// UTILIDADES
 // ==============================
 
 function mostrarMensaje(texto) {
     $("mensaje").textContent = texto;
+}
+
+function mostrarToast(texto) {
+    const toast = $("toast");
+    toast.textContent = texto;
+    toast.classList.add("visible");
+
+    clearTimeout(temporizadorToast);
+    temporizadorToast = setTimeout(() => {
+        toast.classList.remove("visible");
+    }, 2800);
 }
 
 function escaparHTML(texto) {
@@ -31,29 +63,112 @@ function escaparHTML(texto) {
     })[caracter]);
 }
 
-// ==============================
-// EDITOR DE EQUIPOS
-// Mínimo 2 equipos, máximo 3
-// ==============================
+function formatoDG(valor) {
+    return valor > 0 ? `+${valor}` : String(valor);
+}
 
-function actualizarEquipos() {
+function leerEquipos() {
     const nombres = $("equipos").value
         .split(/\r?\n/)
         .map(nombre => nombre.trim().toUpperCase())
         .filter(Boolean);
 
-    if (nombres.length < 2 || nombres.length > 3) {
-        mostrarMensaje("Debes ingresar mínimo 2 y máximo 3 equipos.");
-        return;
+    if (nombres.length < MIN_EQUIPOS || nombres.length > MAX_EQUIPOS) {
+        return {
+            error: `Debes ingresar entre ${MIN_EQUIPOS} y ${MAX_EQUIPOS} equipos (uno por línea).`
+        };
     }
 
     if (new Set(nombres).size !== nombres.length) {
-        mostrarMensaje("Los nombres de los equipos deben ser diferentes.");
-        return;
+        return { error: "Los nombres de los equipos deben ser diferentes." };
     }
 
-    if (nombres.some(nombre => nombre.length > 20)) {
-        mostrarMensaje("Cada nombre debe tener máximo 20 caracteres.");
+    if (nombres.some(nombre => nombre.length > MAX_NOMBRE)) {
+        return { error: `Cada nombre debe tener máximo ${MAX_NOMBRE} caracteres.` };
+    }
+
+    return { nombres };
+}
+
+// ==============================
+// GUARDADO AUTOMÁTICO (LOCALSTORAGE)
+// ==============================
+
+function guardarEstado() {
+    try {
+        localStorage.setItem(CLAVE_STORAGE, JSON.stringify({
+            EQUIPOS,
+            partidos,
+            siguienteId,
+            torneoGenerado,
+            cantidadNormales,
+            golOroGanador,
+            filtroEquipo,
+            filtroEstado
+        }));
+    } catch (error) {
+        // Modo privado o almacenamiento lleno: la app sigue funcionando.
+    }
+}
+
+function cargarEstado() {
+    try {
+        const crudo = localStorage.getItem(CLAVE_STORAGE);
+        if (!crudo) return false;
+
+        const datos = JSON.parse(crudo);
+
+        if (
+            !Array.isArray(datos.EQUIPOS) ||
+            datos.EQUIPOS.length < MIN_EQUIPOS ||
+            datos.EQUIPOS.length > MAX_EQUIPOS ||
+            !Array.isArray(datos.partidos)
+        ) {
+            return false;
+        }
+
+        EQUIPOS = datos.EQUIPOS.map(String);
+
+        partidos = datos.partidos.filter(p =>
+            p &&
+            EQUIPOS.includes(p.local) &&
+            EQUIPOS.includes(p.visita) &&
+            ["normal", "extra", "final"].includes(p.tipo)
+        );
+
+        const maxId = partidos.reduce((m, p) => Math.max(m, p.id || 0), 0);
+        siguienteId = Number.isInteger(datos.siguienteId)
+            ? Math.max(datos.siguienteId, maxId + 1)
+            : maxId + 1;
+
+        torneoGenerado = Boolean(datos.torneoGenerado) && partidos.length > 0;
+        cantidadNormales = Number.isInteger(datos.cantidadNormales)
+            ? datos.cantidadNormales
+            : JORNADAS_INICIALES;
+        golOroGanador = EQUIPOS.includes(datos.golOroGanador)
+            ? datos.golOroGanador
+            : null;
+
+        filtroEquipo = datos.filtroEquipo || "todos";
+        filtroEstado = ["todos", "pendientes", "jugados"].includes(datos.filtroEstado)
+            ? datos.filtroEstado
+            : "todos";
+
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+// ==============================
+// EDITOR DE EQUIPOS (2 a 8)
+// ==============================
+
+function actualizarEquipos() {
+    const lectura = leerEquipos();
+
+    if (lectura.error) {
+        mostrarMensaje(lectura.error);
         return;
     }
 
@@ -64,10 +179,11 @@ function actualizarEquipos() {
         return;
     }
 
-    EQUIPOS = [...nombres];
+    EQUIPOS = [...lectura.nombres];
     $("equipos").value = EQUIPOS.join("\n");
 
     reiniciarTorneo();
+    filtroEquipo = "todos";
     mostrarTodo();
 
     mostrarMensaje("Equipos actualizados. Ahora pulsa Generar torneo.");
@@ -77,17 +193,46 @@ function reiniciarTorneo() {
     partidos = [];
     siguienteId = 1;
     torneoGenerado = false;
-    jornadaExtraCreada = false;
-    finalCreada = false;
     campeon = null;
     golDeOroPendiente = false;
-    mensajeCampeonato = "Genera el torneo para comenzar.";
+    golDeOroEquipos = [];
+    golOroGanador = null;
+    editandoId = null;
+    mensajeCampeonato = MSG_INICIAL;
 
+    Object.keys(borradores).forEach(clave => delete borradores[clave]);
     $("animacionCampeon")?.remove();
 }
 
+function reiniciarTodo() {
+    if (!confirm(
+        "¿Reiniciar TODO el torneo?\n\nSe borrarán los equipos, los partidos, los resultados y el progreso guardado."
+    )) {
+        return;
+    }
+
+    try {
+        localStorage.removeItem(CLAVE_STORAGE);
+    } catch (error) {
+        // Se ignora: el estado en memoria se reinicia igualmente.
+    }
+
+    EQUIPOS = [...EQUIPOS_INICIALES];
+    cantidadNormales = JORNADAS_INICIALES;
+    filtroEquipo = "todos";
+    filtroEstado = "todos";
+
+    reiniciarTorneo();
+
+    $("equipos").value = EQUIPOS.join("\n");
+    $("cantidadJornadas").value = cantidadNormales;
+
+    mostrarTodo();
+    mostrarMensaje("El torneo se reinició por completo.");
+}
+
 // ==============================
-// CREAR PARTIDOS
+// CREAR PARTIDOS Y FIXTURE ROUND-ROBIN
 // ==============================
 
 function crearPartido(local, visita, jornada, tipo = "normal") {
@@ -103,9 +248,32 @@ function crearPartido(local, visita, jornada, tipo = "normal") {
     };
 }
 
-// ==============================
-// GENERAR TORNEO
-// ==============================
+// Método del círculo: genera las fechas de un todos contra todos.
+function generarRondas(equipos) {
+    const lista = [...equipos];
+    if (lista.length % 2 !== 0) lista.push(null); // descanso si es impar
+
+    const n = lista.length;
+    const rondas = [];
+
+    for (let r = 0; r < n - 1; r++) {
+        const ronda = [];
+
+        for (let i = 0; i < n / 2; i++) {
+            const a = lista[i];
+            const b = lista[n - 1 - i];
+
+            if (a && b) {
+                ronda.push((r + i) % 2 === 0 ? [a, b] : [b, a]);
+            }
+        }
+
+        rondas.push(ronda);
+        lista.splice(1, 0, lista.pop());
+    }
+
+    return rondas;
+}
 
 function crearTorneo() {
     const cantidad = Number($("cantidadJornadas").value);
@@ -115,20 +283,10 @@ function crearTorneo() {
         return;
     }
 
-    const nombres = $("equipos").value
-        .split(/\r?\n/)
-        .map(nombre => nombre.trim().toUpperCase())
-        .filter(Boolean);
+    const lectura = leerEquipos();
 
-    if (
-        nombres.length < 2 ||
-        nombres.length > 3 ||
-        new Set(nombres).size !== nombres.length ||
-        nombres.some(nombre => nombre.length > 20)
-    ) {
-        mostrarMensaje(
-            "Revisa el editor: ingresa mínimo 2 y máximo 3 equipos con nombres diferentes."
-        );
+    if (lectura.error) {
+        mostrarMensaje(lectura.error);
         return;
     }
 
@@ -138,32 +296,26 @@ function crearTorneo() {
         return;
     }
 
-    EQUIPOS = [...nombres];
+    EQUIPOS = [...lectura.nombres];
     $("equipos").value = EQUIPOS.join("\n");
 
     cantidadNormales = cantidad;
     reiniciarTorneo();
     torneoGenerado = true;
 
-    mensajeCampeonato = "Registra los resultados de las jornadas normales.";
-
-    const enfrentamientos = [];
-
-    for (let i = 0; i < EQUIPOS.length; i++) {
-        for (let j = i + 1; j < EQUIPOS.length; j++) {
-            enfrentamientos.push([EQUIPOS[i], EQUIPOS[j]]);
-        }
-    }
+    const rondas = generarRondas(EQUIPOS);
 
     for (let jornada = 1; jornada <= cantidadNormales; jornada++) {
-        enfrentamientos.forEach(([equipoA, equipoB]) => {
-            const local = jornada % 2 === 0 ? equipoB : equipoA;
-            const visita = jornada % 2 === 0 ? equipoA : equipoB;
-
-            partidos.push(crearPartido(local, visita, jornada, "normal"));
+        rondas.forEach(ronda => {
+            ronda.forEach(([a, b]) => {
+                // En jornadas pares se invierte la localía.
+                const [local, visita] = jornada % 2 === 0 ? [b, a] : [a, b];
+                partidos.push(crearPartido(local, visita, jornada, "normal"));
+            });
         });
     }
 
+    sincronizarFases();
     mostrarTodo();
     mostrarMensaje("Torneo generado correctamente.");
 }
@@ -171,37 +323,22 @@ function crearTorneo() {
 // ==============================
 // TABLA DE POSICIONES
 // Solo cuentan jornadas normales y extra.
-// La final y el gol de oro no suman puntos.
 // ==============================
 
-function calcularTabla() {
+function calcularTabla(tipos = ["normal", "extra"]) {
     const tabla = {};
 
     EQUIPOS.forEach(equipo => {
         tabla[equipo] = {
-            equipo,
-            pts: 0,
-            pj: 0,
-            g: 0,
-            e: 0,
-            p: 0,
-            gf: 0,
-            gc: 0,
-            dg: 0
+            equipo, pts: 0, pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0
         };
     });
 
     partidos.forEach(partido => {
-        if (
-            !partido.guardado ||
-            !["normal", "extra"].includes(partido.tipo)
-        ) {
-            return;
-        }
+        if (!partido.guardado || !tipos.includes(partido.tipo)) return;
 
         const local = tabla[partido.local];
         const visita = tabla[partido.visita];
-
         if (!local || !visita) return;
 
         const gl = Number(partido.golesLocal);
@@ -209,10 +346,8 @@ function calcularTabla() {
 
         local.pj++;
         visita.pj++;
-
         local.gf += gl;
         local.gc += gv;
-
         visita.gf += gv;
         visita.gc += gl;
 
@@ -248,8 +383,9 @@ function calcularTabla() {
 function mostrarTabla() {
     const cuerpo = $("tabla").querySelector("tbody");
 
-    cuerpo.innerHTML = calcularTabla().map(equipo => `
+    cuerpo.innerHTML = calcularTabla().map((equipo, indice) => `
         <tr>
+            <td>${indice + 1}</td>
             <td>${escaparHTML(equipo.equipo)}</td>
             <td>${equipo.pts}</td>
             <td>${equipo.pj}</td>
@@ -258,117 +394,270 @@ function mostrarTabla() {
             <td>${equipo.p}</td>
             <td>${equipo.gf}</td>
             <td>${equipo.gc}</td>
-            <td>${equipo.dg}</td>
+            <td>${formatoDG(equipo.dg)}</td>
         </tr>
     `).join("");
 }
 
 // ==============================
-// MOSTRAR JORNADAS Y PARTIDOS
+// ESTADÍSTICAS
+// ==============================
+
+function calcularEstadisticas() {
+    const tabla = calcularTabla();
+    const conPartidos = tabla.filter(e => e.pj > 0);
+    const jugados = partidos.filter(p => p.guardado);
+
+    let ataque = null;
+    let defensa = null;
+
+    if (conPartidos.length > 0) {
+        const maxGF = Math.max(...conPartidos.map(e => e.gf));
+        const minGC = Math.min(...conPartidos.map(e => e.gc));
+
+        ataque = {
+            equipos: conPartidos.filter(e => e.gf === maxGF).map(e => e.equipo),
+            valor: maxGF
+        };
+
+        defensa = {
+            equipos: conPartidos.filter(e => e.gc === minGC).map(e => e.equipo),
+            valor: minGC
+        };
+    }
+
+    // La goleada se busca en todos los partidos jugados (incluida la final).
+    let goleada = null;
+
+    jugados.forEach(p => {
+        const gl = Number(p.golesLocal);
+        const gv = Number(p.golesVisita);
+        const diferencia = Math.abs(gl - gv);
+
+        if (diferencia === 0) return;
+
+        if (
+            !goleada ||
+            diferencia > goleada.diferencia ||
+            (diferencia === goleada.diferencia && gl + gv > goleada.total)
+        ) {
+            goleada = {
+                diferencia,
+                total: gl + gv,
+                local: p.local,
+                visita: p.visita,
+                gl,
+                gv,
+                jornada: nombreJornada(p)
+            };
+        }
+    });
+
+    return { ataque, defensa, goleada };
+}
+
+function mostrarEstadisticas() {
+    const { ataque, defensa, goleada } = calcularEstadisticas();
+
+    const tarjeta = (icono, titulo, principal, detalle) => `
+        <div class="estadistica">
+            <div class="icono">${icono}</div>
+            <small>${titulo}</small>
+            <strong>${principal}</strong>
+            <em>${detalle}</em>
+        </div>
+    `;
+
+    const textoEquipos = lista => lista.map(escaparHTML).join(" / ");
+
+    $("estadisticas").innerHTML = [
+        ataque
+            ? tarjeta("🔥", "Mejor ataque", textoEquipos(ataque.equipos),
+                `${ataque.valor} goles a favor`)
+            : tarjeta("🔥", "Mejor ataque", "—", "Sin datos aún"),
+
+        defensa
+            ? tarjeta("🛡️", "Mejor defensa", textoEquipos(defensa.equipos),
+                `${defensa.valor} goles en contra`)
+            : tarjeta("🛡️", "Mejor defensa", "—", "Sin datos aún"),
+
+        goleada
+            ? tarjeta("💥", "Goleada del torneo",
+                `${escaparHTML(goleada.local)} ${goleada.gl} - ${goleada.gv} ${escaparHTML(goleada.visita)}`,
+                escaparHTML(goleada.jornada))
+            : tarjeta("💥", "Goleada del torneo", "—", "Sin goleadas aún")
+    ].join("");
+}
+
+// ==============================
+// FILTROS
+// ==============================
+
+function coincideFiltro(partido) {
+    if (
+        filtroEquipo !== "todos" &&
+        partido.local !== filtroEquipo &&
+        partido.visita !== filtroEquipo
+    ) {
+        return false;
+    }
+
+    if (filtroEstado === "pendientes") return !partido.guardado;
+    if (filtroEstado === "jugados") return partido.guardado;
+
+    return true;
+}
+
+function actualizarControlesFiltro() {
+    if (filtroEquipo !== "todos" && !EQUIPOS.includes(filtroEquipo)) {
+        filtroEquipo = "todos";
+    }
+
+    $("filtroEquipo").innerHTML =
+        `<option value="todos">Todos los equipos</option>` +
+        EQUIPOS.map(equipo =>
+            `<option value="${escaparHTML(equipo)}">${escaparHTML(equipo)}</option>`
+        ).join("");
+
+    $("filtroEquipo").value = filtroEquipo;
+
+    $("filtroEstado").querySelectorAll("button").forEach(boton => {
+        boton.classList.toggle("activo", boton.dataset.estado === filtroEstado);
+    });
+}
+
+// ==============================
+// MOSTRAR PARTIDOS
 // ==============================
 
 function nombreJornada(partido) {
     if (partido.tipo === "extra") return "Jornada extra";
 
     if (partido.tipo === "final") {
-        return partido.jornada === 1
-            ? "Final - Ida"
-            : "Final - Vuelta";
+        return partido.jornada === 1 ? "Final - Ida" : "Final - Vuelta";
     }
 
     return `Jornada ${partido.jornada}`;
 }
 
+function tarjetaPartido(p) {
+    const editando = editandoId === p.id;
+    const bloqueado = p.guardado && !editando;
+    const borrador = borradores[p.id] || {};
+    const valorLocal = borrador.golesLocal ?? p.golesLocal;
+    const valorVisita = borrador.golesVisita ?? p.golesVisita;
+
+    let acciones;
+
+    if (editando) {
+        acciones = `
+            <button type="button" data-guardar="${p.id}">Guardar cambios</button>
+            <button type="button" class="secundario" data-cancelar="${p.id}">Cancelar</button>
+        `;
+    } else if (p.guardado) {
+        acciones = `
+            <span class="registrado">✔ Registrado</span>
+            <button type="button" class="mini secundario" data-editar="${p.id}">✏️ Editar</button>
+        `;
+    } else {
+        acciones = `<button type="button" data-guardar="${p.id}">Guardar</button>`;
+    }
+
+    return `
+        <div class="partido ${editando ? "editando" : ""}">
+            <span class="equipo local">${escaparHTML(p.local)}</span>
+
+            <input
+                type="number" min="0" step="1" inputmode="numeric"
+                aria-label="Goles de ${escaparHTML(p.local)}"
+                value="${escaparHTML(valorLocal)}"
+                data-id="${p.id}" data-campo="golesLocal"
+                ${bloqueado ? "disabled" : ""}
+            >
+
+            <span class="sep">:</span>
+
+            <input
+                type="number" min="0" step="1" inputmode="numeric"
+                aria-label="Goles de ${escaparHTML(p.visita)}"
+                value="${escaparHTML(valorVisita)}"
+                data-id="${p.id}" data-campo="golesVisita"
+                ${bloqueado ? "disabled" : ""}
+            >
+
+            <span class="equipo visita">${escaparHTML(p.visita)}</span>
+
+            <div class="acciones">${acciones}</div>
+        </div>
+    `;
+}
+
 function mostrarPartidos() {
     const contenedor = $("partidos");
+    const resumen = $("resumenFiltro");
+    const scroll = contenedor.scrollTop;
 
     if (!torneoGenerado || partidos.length === 0) {
-        contenedor.innerHTML = "<p>Genera el torneo para ver los partidos.</p>";
+        contenedor.innerHTML = `<p class="vacio">Genera el torneo para ver los partidos.</p>`;
+        resumen.textContent = "";
         return;
     }
 
-    const grupos = {};
+    const visibles = partidos.filter(coincideFiltro);
+    resumen.textContent = `Mostrando ${visibles.length} de ${partidos.length} partidos`;
 
-    partidos.forEach(partido => {
+    if (visibles.length === 0) {
+        contenedor.innerHTML = `<p class="vacio">No hay partidos con este filtro.</p>`;
+        return;
+    }
+
+    const grupos = new Map();
+
+    visibles.forEach(partido => {
         const titulo = nombreJornada(partido);
-
-        if (!grupos[titulo]) grupos[titulo] = [];
-
-        grupos[titulo].push(partido);
+        if (!grupos.has(titulo)) grupos.set(titulo, []);
+        grupos.get(titulo).push(partido);
     });
 
-    contenedor.innerHTML = Object.entries(grupos).map(([titulo, lista]) => `
+    contenedor.innerHTML = [...grupos].map(([titulo, lista]) => `
         <h3 class="jornada-titulo">${escaparHTML(titulo)}</h3>
-
-        ${lista.map(partido => `
-            <div class="partido">
-                <span class="equipo local">
-                    ${escaparHTML(partido.local)}
-                </span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    aria-label="Goles de ${escaparHTML(partido.local)}"
-                    value="${partido.golesLocal}"
-                    data-id="${partido.id}"
-                    data-campo="golesLocal"
-                    ${partido.guardado || campeon || golDeOroPendiente ? "disabled" : ""}
-                >
-
-                <span>:</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    aria-label="Goles de ${escaparHTML(partido.visita)}"
-                    value="${partido.golesVisita}"
-                    data-id="${partido.id}"
-                    data-campo="golesVisita"
-                    ${partido.guardado || campeon || golDeOroPendiente ? "disabled" : ""}
-                >
-
-                <span class="equipo visita">
-                    ${escaparHTML(partido.visita)}
-                </span>
-
-                ${
-                    partido.guardado
-                        ? "<span>Registrado</span>"
-                        : `<button type="button" data-guardar="${partido.id}"
-                            ${campeon || golDeOroPendiente ? "disabled" : ""}>Guardar</button>`
-                }
-            </div>
-        `).join("")}
+        ${lista.map(tarjetaPartido).join("")}
     `).join("");
 
-    contenedor.querySelectorAll("[data-guardar]").forEach(boton => {
-        boton.addEventListener("click", () => {
-            guardarResultado(Number(boton.dataset.guardar));
-        });
-    });
+    contenedor.scrollTop = scroll;
 }
 
 // ==============================
-// GUARDAR RESULTADOS
+// GUARDAR / EDITAR RESULTADOS
 // ==============================
 
+function iniciarEdicion(id) {
+    if (editandoId !== null) delete borradores[editandoId];
+
+    editandoId = id;
+    delete borradores[id];
+    mostrarPartidos();
+}
+
+function cancelarEdicion() {
+    if (editandoId !== null) delete borradores[editandoId];
+
+    editandoId = null;
+    mostrarPartidos();
+}
+
 function guardarResultado(id) {
-    if (campeon || golDeOroPendiente) return;
-
     const partido = partidos.find(p => p.id === id);
-
-    if (!partido || partido.guardado) return;
+    if (!partido) return;
 
     const entradaLocal = document.querySelector(
-        `[data-id="${id}"][data-campo="golesLocal"]`
+        `#partidos [data-id="${id}"][data-campo="golesLocal"]`
+    );
+    const entradaVisita = document.querySelector(
+        `#partidos [data-id="${id}"][data-campo="golesVisita"]`
     );
 
-    const entradaVisita = document.querySelector(
-        `[data-id="${id}"][data-campo="golesVisita"]`
-    );
+    if (!entradaLocal || !entradaVisita) return;
 
     const gl = entradaLocal.value.trim();
     const gv = entradaVisita.value.trim();
@@ -385,37 +674,75 @@ function guardarResultado(id) {
         return;
     }
 
+    const reedicion = partido.guardado;
+    const copia = reedicion
+        ? JSON.stringify({ partidos, siguienteId, golOroGanador })
+        : null;
+    const campeonPrevio = campeon;
+
     partido.golesLocal = Number(gl);
     partido.golesVisita = Number(gv);
     partido.guardado = true;
 
-    evaluarCampeonato();
+    sincronizarFases();
+
+    // Si la corrección elimina partidos ya jugados de fases posteriores, se pide confirmación.
+    if (reedicion && fasesEliminadas > 0 && !confirm(
+        `Este cambio altera las fases siguientes y se borrarán ${fasesEliminadas} resultado(s) ya registrado(s) de la jornada extra o la final.\n\n¿Deseas continuar?`
+    )) {
+        const anterior = JSON.parse(copia);
+        partidos = anterior.partidos;
+        siguienteId = anterior.siguienteId;
+        golOroGanador = anterior.golOroGanador;
+
+        sincronizarFases();
+        mostrarTodo();
+        mostrarMensaje("Edición cancelada. No se modificó nada.");
+        return;
+    }
+
+    delete borradores[id];
+    editandoId = null;
+
     mostrarTodo();
+
+    if (reedicion) {
+        mostrarMensaje(
+            fasesEliminadas > 0
+                ? "Resultado actualizado. Se reajustaron las fases siguientes."
+                : "Resultado actualizado. Tabla y campeonato recalculados."
+        );
+    } else {
+        mostrarMensaje("Resultado guardado.");
+    }
+
+    if (campeon && campeon !== campeonPrevio) {
+        mostrarAnimacionCampeon(campeon);
+    }
 }
 
 // ==============================
 // COMPROBAR FASES
 // ==============================
 
-function jornadaNormalCompleta() {
+function partidosPorCiclo(cantidadEquipos) {
+    return cantidadEquipos * (cantidadEquipos - 1) / 2;
+}
+
+function normalesCompletas() {
     const normales = partidos.filter(p => p.tipo === "normal");
+    const esperados = cantidadNormales * partidosPorCiclo(EQUIPOS.length);
 
-    const partidosPorJornada =
-        EQUIPOS.length * (EQUIPOS.length - 1) / 2;
-
-    const cantidadEsperada = cantidadNormales * partidosPorJornada;
-
-    return normales.length === cantidadEsperada &&
-        normales.every(p => p.guardado);
+    return normales.length === esperados && normales.every(p => p.guardado);
 }
 
 function extraCompleta() {
     const extras = partidos.filter(p => p.tipo === "extra");
+    if (extras.length === 0) return false;
 
-    const cantidadEsperada =
-        EQUIPOS.length * (EQUIPOS.length - 1) / 2;
+    const equipos = new Set(extras.flatMap(p => [p.local, p.visita]));
 
-    return extras.length === cantidadEsperada &&
+    return extras.length === partidosPorCiclo(equipos.size) &&
         extras.every(p => p.guardado);
 }
 
@@ -425,72 +752,191 @@ function finales() {
 
 function finalCompleta() {
     const lista = finales();
-
     return lista.length === 2 && lista.every(p => p.guardado);
 }
 
-// ==============================
-// JORNADA EXTRA
-// ==============================
+function quitarFases(tipos) {
+    const quitados = partidos.filter(p => tipos.includes(p.tipo));
+    if (quitados.length === 0) return;
 
-function crearJornadaExtra() {
-    if (jornadaExtraCreada) return;
+    fasesEliminadas += quitados.filter(p => p.guardado).length;
 
-    jornadaExtraCreada = true;
+    if (quitados.some(p => p.id === editandoId)) editandoId = null;
 
-    const jornada = cantidadNormales + 1;
-
-    for (let i = 0; i < EQUIPOS.length; i++) {
-        for (let j = i + 1; j < EQUIPOS.length; j++) {
-            partidos.push(
-                crearPartido(EQUIPOS[i], EQUIPOS[j], jornada, "extra")
-            );
-        }
-    }
-
-    mensajeCampeonato =
-        "Los tres equipos empataron en puntos. Completa la jornada extra.";
-
-    mostrarMensaje("Se creó la jornada extra.");
+    partidos = partidos.filter(p => !tipos.includes(p.tipo));
 }
 
 // ==============================
-// FINAL IDA Y VUELTA
+// JORNADA EXTRA Y FINAL
 // ==============================
 
-function crearFinal(equipos) {
-    if (finalCreada || equipos.length < 2) return;
+function asegurarExtra(equiposExtra) {
+    const extras = partidos.filter(p => p.tipo === "extra");
+    const usados = new Set(extras.flatMap(p => [p.local, p.visita]));
 
-    finalCreada = true;
+    const igual =
+        extras.length > 0 &&
+        usados.size === equiposExtra.length &&
+        equiposExtra.every(equipo => usados.has(equipo));
 
-    const [equipoA, equipoB] = equipos;
+    if (igual) return;
+
+    quitarFases(["extra", "final"]);
+
+    const jornada = cantidadNormales + 1;
+
+    for (let i = 0; i < equiposExtra.length; i++) {
+        for (let j = i + 1; j < equiposExtra.length; j++) {
+            partidos.push(
+                crearPartido(equiposExtra[i], equiposExtra[j], jornada, "extra")
+            );
+        }
+    }
+}
+
+function asegurarFinal(finalistas) {
+    const [equipoA, equipoB] = finalistas;
+    const actuales = finales();
+
+    const mismaFinal =
+        actuales.length === 2 &&
+        actuales.every(p =>
+            [equipoA, equipoB].includes(p.local) &&
+            [equipoA, equipoB].includes(p.visita)
+        );
+
+    if (mismaFinal) return;
+
+    quitarFases(["final"]);
+    golOroGanador = null;
 
     partidos.push(
         crearPartido(equipoA, equipoB, 1, "final"),
         crearPartido(equipoB, equipoA, 2, "final")
     );
-
-    mensajeCampeonato =
-        `Final ida y vuelta entre ${equipoA} y ${equipoB}.`;
-
-    mostrarMensaje("Se creó la final ida y vuelta.");
 }
 
 // ==============================
-// DEFINIR CAMPEÓN
+// EVALUACIÓN DEL CAMPEONATO
+// Se recalcula completo tras cada guardado o edición.
 // ==============================
 
-function declararCampeon(equipo) {
-    if (campeon) return;
-
+function coronar(equipo, detalle = "") {
     campeon = equipo;
+    mensajeCampeonato = `¡${equipo} es el campeón del torneo!${detalle}`;
+}
+
+function resolverFinal() {
+    const ida = finales().find(p => p.jornada === 1);
+    const vuelta = finales().find(p => p.jornada === 2);
+
+    if (!ida || !vuelta) return;
+
+    const equipoA = ida.local;
+    const equipoB = ida.visita;
+
+    const golesA = Number(ida.golesLocal) + Number(vuelta.golesVisita);
+    const golesB = Number(ida.golesVisita) + Number(vuelta.golesLocal);
+
+    if (golesA !== golesB) {
+        golOroGanador = null;
+        coronar(golesA > golesB ? equipoA : equipoB);
+        return;
+    }
+
+    // Global empatado: gol de oro elegido manualmente.
+    if ([equipoA, equipoB].includes(golOroGanador)) {
+        coronar(golOroGanador, " (gol de oro)");
+        return;
+    }
+
+    golOroGanador = null;
+    golDeOroPendiente = true;
+    golDeOroEquipos = [equipoA, equipoB];
+    mensajeCampeonato =
+        "El global terminó empatado. Selecciona al ganador del gol de oro.";
+}
+
+function evaluarFases() {
+    if (!torneoGenerado) {
+        mensajeCampeonato = MSG_INICIAL;
+        return;
+    }
+
+    if (!normalesCompletas()) {
+        quitarFases(["extra", "final"]);
+        golOroGanador = null;
+        mensajeCampeonato = "Registra los resultados de las jornadas normales.";
+        return;
+    }
+
+    const tablaNormal = calcularTabla(["normal"]);
+    const lideres = tablaNormal.filter(e => e.pts === tablaNormal[0].pts);
+
+    // Un único líder: campeón directo.
+    if (lideres.length === 1) {
+        quitarFases(["extra", "final"]);
+        golOroGanador = null;
+        coronar(lideres[0].equipo);
+        return;
+    }
+
+    let finalistas;
+
+    if (lideres.length >= 3) {
+        // Tres o más empatados arriba: jornada extra solo entre ellos.
+        const equiposExtra = EQUIPOS.filter(e =>
+            lideres.some(l => l.equipo === e)
+        );
+
+        asegurarExtra(equiposExtra);
+
+        if (!extraCompleta()) {
+            quitarFases(["final"]);
+            golOroGanador = null;
+            mensajeCampeonato =
+                `Empate en puntos entre ${equiposExtra.join(", ")}. Completa la jornada extra.`;
+            return;
+        }
+
+        const tablaExtra = calcularTabla(["normal", "extra"]);
+        const lideresExtra = tablaExtra.filter(e => e.pts === tablaExtra[0].pts);
+
+        if (lideresExtra.length === 1) {
+            quitarFases(["final"]);
+            golOroGanador = null;
+            coronar(lideresExtra[0].equipo);
+            return;
+        }
+
+        finalistas = tablaExtra.slice(0, 2).map(e => e.equipo);
+    } else {
+        // Empate de dos en puntos: pasan a la final.
+        quitarFases(["extra"]);
+        finalistas = tablaNormal.slice(0, 2).map(e => e.equipo);
+    }
+
+    asegurarFinal(finalistas);
+
+    const [equipoA, equipoB] = finalistas;
+
+    if (!finalCompleta()) {
+        golOroGanador = null;
+        mensajeCampeonato =
+            `Final ida y vuelta entre ${equipoA} y ${equipoB}. Completa los dos partidos.`;
+        return;
+    }
+
+    resolverFinal();
+}
+
+function sincronizarFases() {
+    campeon = null;
     golDeOroPendiente = false;
+    golDeOroEquipos = [];
+    fasesEliminadas = 0;
 
-    mensajeCampeonato = `¡${equipo} es el campeón del torneo!`;
-
-    mostrarMensaje(mensajeCampeonato);
-    mostrarTodo();
-    mostrarAnimacionCampeon(equipo);
+    evaluarFases();
 }
 
 // ==============================
@@ -499,99 +945,12 @@ function declararCampeon(equipo) {
 
 function mostrarAnimacionCampeon(equipo) {
     $("animacionCampeon")?.remove();
-    $("estiloAnimacionCampeon")?.remove();
-
-    const estilo = document.createElement("style");
-    estilo.id = "estiloAnimacionCampeon";
-
-    estilo.textContent = `
-        #animacionCampeon {
-            position: fixed;
-            inset: 0;
-            z-index: 99999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            background: rgba(5, 12, 8, .94);
-            overflow: hidden;
-            animation: aparecerCampeon .5s ease;
-        }
-
-        .campeon-contenido {
-            position: relative;
-            z-index: 2;
-            width: min(100%, 500px);
-            padding: 30px 22px;
-            text-align: center;
-            background: #1a2420;
-            border: 2px solid #f0cf69;
-            border-radius: 20px;
-            box-shadow: 0 0 45px rgba(240, 207, 105, .3);
-        }
-
-        .campeon-trofeo {
-            font-size: 85px;
-            animation: trofeoCampeon 1.5s ease-in-out infinite alternate;
-        }
-
-        .campeon-contenido h1 {
-            color: #f0cf69;
-            font-size: clamp(22px, 5vw, 34px);
-        }
-
-        .campeon-contenido h2 {
-            margin: 18px 0;
-            color: #85e0a4;
-            font-size: clamp(28px, 7vw, 45px);
-            overflow-wrap: anywhere;
-        }
-
-        .campeon-contenido p {
-            color: #f1f5f2;
-        }
-
-        .campeon-confeti {
-            position: absolute;
-            inset: -50%;
-            pointer-events: none;
-            opacity: .85;
-            background-image:
-                radial-gradient(circle, #f0cf69 2px, transparent 3px),
-                radial-gradient(circle, #36a563 3px, transparent 4px),
-                radial-gradient(circle, #fff 2px, transparent 3px),
-                radial-gradient(circle, #e45b5b 3px, transparent 4px),
-                radial-gradient(circle, #69baff 2px, transparent 3px);
-            background-size: 67px 83px, 91px 107px, 73px 97px, 113px 89px, 97px 71px;
-            animation: lluviaConfeti 7s linear infinite;
-        }
-
-        @keyframes aparecerCampeon {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        @keyframes trofeoCampeon {
-            from { transform: translateY(0) rotate(-5deg); }
-            to { transform: translateY(-12px) rotate(5deg); }
-        }
-
-        @keyframes lluviaConfeti {
-            from { transform: rotate(0deg) translateY(-5%); }
-            to { transform: rotate(360deg) translateY(5%); }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            #animacionCampeon,
-            .campeon-trofeo,
-            .campeon-confeti {
-                animation: none;
-            }
-        }
-    `;
 
     const overlay = document.createElement("div");
     overlay.id = "animacionCampeon";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "Campeón del torneo");
 
     overlay.innerHTML = `
         <div class="campeon-contenido">
@@ -604,184 +963,68 @@ function mostrarAnimacionCampeon(equipo) {
         <div class="campeon-confeti"></div>
     `;
 
-    document.head.appendChild(estilo);
     document.body.appendChild(overlay);
 
-    $("cerrarAnimacion").addEventListener("click", () => {
-        overlay.remove();
-    });
+    const boton = $("cerrarAnimacion");
+    boton.addEventListener("click", () => overlay.remove());
+    boton.focus();
 }
 
 // ==============================
-// SELECCIÓN MANUAL DEL GOL DE ORO
+// ESTADO DEL CAMPEONATO
 // ==============================
 
-function pedirGolDeOro(equipoA, equipoB) {
-    if (campeon || golDeOroPendiente) return;
+function mostrarEstadoCampeonato() {
+    const caja = $("estadoCampeonato");
 
-    golDeOroPendiente = true;
+    if (golDeOroPendiente) {
+        caja.innerHTML = `
+            <p><strong>La final terminó empatada en el global.</strong></p>
+            <p>Selecciona al ganador del gol de oro:</p>
+            <div class="gol-oro">
+                ${golDeOroEquipos.map(equipo => `
+                    <button type="button" data-gol-oro="${escaparHTML(equipo)}">
+                        ${escaparHTML(equipo)}
+                    </button>
+                `).join("")}
+            </div>
+        `;
+        return;
+    }
 
-    mensajeCampeonato =
-        "El global terminó empatado. Selecciona al ganador del gol de oro.";
+    caja.textContent = mensajeCampeonato;
+}
 
+function elegirGolDeOro(equipo) {
+    if (!golDeOroEquipos.includes(equipo)) return;
+
+    const campeonPrevio = campeon;
+
+    golOroGanador = equipo;
+    sincronizarFases();
     mostrarTodo();
 
-    $("estadoCampeonato").innerHTML = `
-        <p><strong>La final terminó empatada en el global.</strong></p>
-        <p>Selecciona al ganador del gol de oro:</p>
-        <button type="button" id="golOroA">${escaparHTML(equipoA)}</button>
-        <button type="button" id="golOroB">${escaparHTML(equipoB)}</button>
-    `;
-
-    $("golOroA").addEventListener("click", () => {
-        declararCampeon(equipoA);
-    });
-
-    $("golOroB").addEventListener("click", () => {
-        declararCampeon(equipoB);
-    });
+    if (campeon && campeon !== campeonPrevio) {
+        mostrarAnimacionCampeon(campeon);
+    }
 }
 
 // ==============================
-// EVALUAR CAMPEONATO
-// ==============================
-
-function evaluarCampeonato() {
-    if (!torneoGenerado || campeon || golDeOroPendiente) return;
-
-    if (!jornadaNormalCompleta()) {
-        mensajeCampeonato =
-            "Registra los resultados de las jornadas normales.";
-        return;
-    }
-
-    // Si la final ya existe, comprobarla primero.
-    if (finalCreada) {
-        if (!finalCompleta()) {
-            mensajeCampeonato =
-                "Completa los dos partidos de la final ida y vuelta.";
-            return;
-        }
-
-        resolverFinal();
-        return;
-    }
-
-    // Si existe jornada extra, esperar a que termine.
-    if (jornadaExtraCreada) {
-        if (!extraCompleta()) {
-            mensajeCampeonato =
-                "Completa todos los partidos de la jornada extra.";
-            return;
-        }
-
-        const tablaExtra = calcularTabla();
-        const lideresExtra = tablaExtra.filter(
-            equipo => equipo.pts === tablaExtra[0].pts
-        );
-
-        // Si hay un único líder por puntos, es campeón.
-        if (lideresExtra.length === 1) {
-            declararCampeon(lideresExtra[0].equipo);
-            return;
-        }
-
-        // Si continúa el empate, los dos primeros van a la final.
-        crearFinal(tablaExtra.slice(0, 2).map(equipo => equipo.equipo));
-        mostrarTodo();
-        return;
-    }
-
-    // Evaluar la tabla después de las jornadas normales.
-    const tabla = calcularTabla();
-    const lideres = tabla.filter(
-        equipo => equipo.pts === tabla[0].pts
-    );
-
-    // Un único líder por puntos: campeón directo.
-    if (lideres.length === 1) {
-        declararCampeon(lideres[0].equipo);
-        return;
-    }
-
-    // Si los tres equipos empatan en puntos, hay jornada extra.
-    if (EQUIPOS.length === 3 && lideres.length === 3) {
-        crearJornadaExtra();
-        mostrarTodo();
-        return;
-    }
-
-    // Si empatan dos equipos, pasan a la final ida y vuelta.
-    crearFinal(tabla.slice(0, 2).map(equipo => equipo.equipo));
-    mostrarTodo();
-}
-
-// ==============================
-// RESOLVER FINAL IDA Y VUELTA
-// ==============================
-
-function resolverFinal() {
-    const lista = finales();
-
-    if (lista.length !== 2 || !lista.every(p => p.guardado)) {
-        return;
-    }
-
-    const ida = lista.find(p => p.jornada === 1);
-    const vuelta = lista.find(p => p.jornada === 2);
-
-    if (!ida || !vuelta) return;
-
-    const equipoA = ida.local;
-    const equipoB = ida.visita;
-
-    // Sumar los goles de cada equipo en ambos partidos.
-    const golesA =
-        Number(ida.golesLocal) + Number(vuelta.golesVisita);
-
-    const golesB =
-        Number(ida.golesVisita) + Number(vuelta.golesLocal);
-
-    if (golesA > golesB) {
-        declararCampeon(equipoA);
-        return;
-    }
-
-    if (golesB > golesA) {
-        declararCampeon(equipoB);
-        return;
-    }
-
-    // Si el global está empatado, se elige al ganador manualmente.
-    pedirGolDeOro(equipoA, equipoB);
-}
-
-// ==============================
-// EXPORTAR TABLA CSV
+// EXPORTAR CSV
 // ==============================
 
 function exportarCSV() {
     const tabla = calcularTabla();
 
     const filas = [
-        ["Equipo", "PTS", "PJ", "G", "E", "P", "GF", "GC", "DG"],
-        ...tabla.map(e => [
-            e.equipo,
-            e.pts,
-            e.pj,
-            e.g,
-            e.e,
-            e.p,
-            e.gf,
-            e.gc,
-            e.dg
+        ["Pos", "Equipo", "PTS", "PJ", "G", "E", "P", "GF", "GC", "DG"],
+        ...tabla.map((e, i) => [
+            i + 1, e.equipo, e.pts, e.pj, e.g, e.e, e.p, e.gf, e.gc, e.dg
         ])
     ];
 
     const contenido = filas.map(fila =>
-        fila.map(valor =>
-            `"${String(valor).replace(/"/g, '""')}"`
-        ).join(";")
+        fila.map(valor => `"${String(valor).replace(/"/g, '""')}"`).join(";")
     ).join("\r\n");
 
     const archivo = new Blob(["\uFEFF" + contenido], {
@@ -793,25 +1036,105 @@ function exportarCSV() {
 
     enlace.href = url;
     enlace.download = "tabla_torneo.csv";
+    document.body.appendChild(enlace);
     enlace.click();
+    enlace.remove();
 
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    mostrarToast("⬇️ Tabla exportada a CSV");
+}
+
+// ==============================
+// COPIAR TABLA PARA WHATSAPP
+// ==============================
+
+function textoWhatsApp() {
+    const tabla = calcularTabla();
+    const medallas = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣"];
+    const { ataque, defensa, goleada } = calcularEstadisticas();
+
+    const lineas = [
+        "🏆 *TORNEO DE EQUIPOS*",
+        "📊 *Tabla de posiciones*",
+        ""
+    ];
+
+    tabla.forEach((e, i) => {
+        lineas.push(
+            `${medallas[i] || `${i + 1}.`} *${e.equipo}* · ${e.pts} pts · PJ ${e.pj} · ${e.g}G ${e.e}E ${e.p}P · DG ${formatoDG(e.dg)}`
+        );
+    });
+
+    if (ataque || defensa || goleada) {
+        lineas.push("");
+        if (ataque) {
+            lineas.push(`🔥 Mejor ataque: ${ataque.equipos.join(" / ")} (${ataque.valor} GF)`);
+        }
+        if (defensa) {
+            lineas.push(`🛡️ Mejor defensa: ${defensa.equipos.join(" / ")} (${defensa.valor} GC)`);
+        }
+        if (goleada) {
+            lineas.push(`💥 Goleada: ${goleada.local} ${goleada.gl}-${goleada.gv} ${goleada.visita}`);
+        }
+    }
+
+    if (campeon) {
+        lineas.push("", `👑 *Campeón: ${campeon}*`);
+    }
+
+    return lineas.join("\n");
+}
+
+function copiarConRespaldo(texto) {
+    const area = document.createElement("textarea");
+
+    area.value = texto;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+
+    document.body.appendChild(area);
+    area.select();
+
+    const copiado = document.execCommand("copy");
+    area.remove();
+
+    if (!copiado) throw new Error("No se pudo copiar");
+}
+
+async function copiarWhatsApp() {
+    const texto = textoWhatsApp();
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(texto);
+        } else {
+            copiarConRespaldo(texto);
+        }
+
+        mostrarToast("✅ Tabla copiada. Pégala en WhatsApp.");
+    } catch (error) {
+        try {
+            copiarConRespaldo(texto);
+            mostrarToast("✅ Tabla copiada. Pégala en WhatsApp.");
+        } catch (errorRespaldo) {
+            mostrarToast("❌ No se pudo copiar la tabla.");
+        }
+    }
 }
 
 // ==============================
 // ACTUALIZAR INTERFAZ
 // ==============================
 
-function mostrarEstadoCampeonato() {
-    if (golDeOroPendiente) return;
-
-    $("estadoCampeonato").textContent = mensajeCampeonato;
-}
-
 function mostrarTodo() {
     mostrarTabla();
+    mostrarEstadisticas();
+    actualizarControlesFiltro();
     mostrarPartidos();
     mostrarEstadoCampeonato();
+    guardarEstado();
 }
 
 // ==============================
@@ -820,14 +1143,77 @@ function mostrarTodo() {
 
 $("actualizarEquipos").addEventListener("click", actualizarEquipos);
 $("generarFixture").addEventListener("click", crearTorneo);
+$("reiniciarTodo").addEventListener("click", reiniciarTodo);
 $("exportarCSV").addEventListener("click", exportarCSV);
+$("copiarWhatsApp").addEventListener("click", copiarWhatsApp);
+
+$("filtroEquipo").addEventListener("change", (evento) => {
+    filtroEquipo = evento.target.value;
+    mostrarPartidos();
+    guardarEstado();
+});
+
+$("filtroEstado").addEventListener("click", (evento) => {
+    const boton = evento.target.closest("button[data-estado]");
+    if (!boton) return;
+
+    filtroEstado = boton.dataset.estado;
+    actualizarControlesFiltro();
+    mostrarPartidos();
+    guardarEstado();
+});
+
+$("partidos").addEventListener("click", (evento) => {
+    const boton = evento.target.closest("button");
+    if (!boton) return;
+
+    if (boton.dataset.guardar) {
+        guardarResultado(Number(boton.dataset.guardar));
+    } else if (boton.dataset.editar) {
+        iniciarEdicion(Number(boton.dataset.editar));
+    } else if (boton.dataset.cancelar) {
+        cancelarEdicion();
+    }
+});
+
+// Conserva lo escrito aunque la lista se vuelva a dibujar.
+$("partidos").addEventListener("input", (evento) => {
+    const entrada = evento.target;
+    if (!entrada.dataset.id) return;
+
+    const id = entrada.dataset.id;
+    borradores[id] = borradores[id] || {};
+    borradores[id][entrada.dataset.campo] = entrada.value;
+});
+
+$("partidos").addEventListener("keydown", (evento) => {
+    if (evento.key === "Enter" && evento.target.dataset.id) {
+        evento.preventDefault();
+        guardarResultado(Number(evento.target.dataset.id));
+    }
+});
+
+$("estadoCampeonato").addEventListener("click", (evento) => {
+    const boton = evento.target.closest("button[data-gol-oro]");
+    if (boton) elegirGolDeOro(boton.dataset.golOro);
+});
+
+document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") $("animacionCampeon")?.remove();
+});
 
 // ==============================
 // INICIO
 // ==============================
 
-$("equipos").value = EQUIPOS.join("\n");
+const progresoRecuperado = cargarEstado();
 
-mostrarTabla();
-mostrarPartidos();
-mostrarEstadoCampeonato();
+$("equipos").value = EQUIPOS.join("\n");
+$("cantidadJornadas").value = cantidadNormales;
+
+sincronizarFases();
+mostrarTodo();
+
+if (progresoRecuperado && torneoGenerado) {
+    mostrarMensaje("Se recuperó tu progreso guardado.");
+}

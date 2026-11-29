@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -16,14 +15,16 @@
 
     <main class="contenedor-principal">
 
+        <!-- COLUMNA IZQUIERDA: CONFIGURACIÓN -->
         <aside class="columna configuracion">
             <section class="panel">
                 <h2>⚙️ Configuración</h2>
 
                 <label for="equipos">Equipos (uno por línea)</label>
-                <textarea id="equipos" rows="4">YAYO
+                <textarea id="equipos" rows="6">YAYO
 LEO
 SEBAS</textarea>
+                <small class="ayuda">Entre 2 y 8 equipos. Máximo 20 caracteres por nombre.</small>
 
                 <button id="actualizarEquipos">Actualizar equipos</button>
 
@@ -35,10 +36,11 @@ SEBAS</textarea>
                     max="20"
                     value="3"
                 >
+                <small class="ayuda">Cada jornada es un todos contra todos completo.</small>
 
                 <button id="generarFixture">Generar torneo</button>
-                <button id="exportarCSV" class="secundario">
-                    Exportar tabla CSV
+                <button id="reiniciarTodo" class="peligro">
+                    Reiniciar todo el torneo
                 </button>
 
                 <p id="mensaje" role="status"></p>
@@ -46,12 +48,13 @@ SEBAS</textarea>
 
             <section class="panel campeonato">
                 <h2>🏆 Campeonato</h2>
-                <p id="estadoCampeonato">
+                <div id="estadoCampeonato">
                     Genera el torneo para comenzar.
-                </p>
+                </div>
             </section>
         </aside>
 
+        <!-- COLUMNA CENTRAL: TABLA Y ESTADÍSTICAS -->
         <section class="columna posiciones">
             <section class="panel">
                 <h2>📊 Tabla de posiciones</h2>
@@ -60,6 +63,7 @@ SEBAS</textarea>
                     <table id="tabla">
                         <thead>
                             <tr>
+                                <th>#</th>
                                 <th>Equipo</th>
                                 <th>PTS</th>
                                 <th>PJ</th>
@@ -74,17 +78,42 @@ SEBAS</textarea>
                         <tbody></tbody>
                     </table>
                 </div>
+
+                <div class="acciones-tabla">
+                    <button id="exportarCSV" class="secundario">⬇️ Exportar CSV</button>
+                    <button id="copiarWhatsApp" class="whatsapp">📋 Copiar para WhatsApp</button>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>📈 Estadísticas</h2>
+                <div id="estadisticas" class="estadisticas"></div>
             </section>
         </section>
 
+        <!-- COLUMNA DERECHA: PARTIDOS -->
         <section class="columna resultados">
             <section class="panel panel-partidos">
                 <h2>⚽ Partidos y resultados</h2>
+
+                <div class="filtros">
+                    <select id="filtroEquipo" aria-label="Filtrar por equipo"></select>
+
+                    <div class="segmentado" id="filtroEstado" role="group" aria-label="Filtrar por estado">
+                        <button type="button" data-estado="todos" class="activo">Todos</button>
+                        <button type="button" data-estado="pendientes">Pendientes</button>
+                        <button type="button" data-estado="jugados">Jugados</button>
+                    </div>
+                </div>
+                <p id="resumenFiltro" class="ayuda"></p>
+
                 <div id="partidos"></div>
             </section>
         </section>
 
     </main>
+
+    <div id="toast" role="status" aria-live="polite"></div>
 
     <footer>
         <p>Torneo de Equipos · Sistema de competición</p>
